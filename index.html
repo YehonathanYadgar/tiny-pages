@@ -47,6 +47,7 @@
 
 <main id="reader" hidden>
   <div id="stage">
+    <button id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="paper">
       <div class="bar">
         <button id="home" aria-label="Library"><svg viewBox="0 0 24 24"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.6l3.4-.8 2.6 13.4-3.4.8z"/></svg></button>
@@ -56,14 +57,13 @@
         <button id="opts" aria-label="Reading settings">Aa</button>
       </div>
       <div id="page" aria-live="polite"><div id="text"></div></div>
+      <div id="track" aria-hidden="true"><span id="fill"></span></div>
       <div class="foot">
         <div id="status"><span id="left"></span><span id="pct"></span></div>
       </div>
     </div>
     <div id="side">
-      <span id="fill" aria-hidden="true"></span>
       <button id="next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><b id="count" aria-hidden="true">0</b></button>
-      <button id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     </div>
     <div id="sizes" role="menu" aria-label="How much text at a time" hidden></div>
     <div id="done" hidden>

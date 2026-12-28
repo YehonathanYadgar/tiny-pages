@@ -217,7 +217,7 @@ function show(dir) {
   if (dir) { void t.offsetWidth; t.classList.add(dir > 0 ? 'in' : 'back'); t.style.setProperty('--d', (dir > 0) !== B.rtl ? '14px' : '-14px'); }
   $('chap').textContent = ch.title;
   const frac = (p.w + p.n) / ch.n;
-  $('side').style.setProperty('--p', frac * 100 + '%');
+  $('track').style.setProperty('--p', frac * 100 + '%');
   $('left').textContent = mins(ch.n - p.w) + ' left in this chapter';
   $('pct').textContent = Math.floor((before(B, C) + p.w + p.n) / B.words * 100) + '% of the book';
   $('count').textContent = run;
@@ -227,9 +227,14 @@ function show(dir) {
 }
 function fit() {
   const box = $('page'), t = $('text'); if (!box.clientHeight) return;
+  t.style.width = '';
   const scale = Math.min(1.35, Math.max(.85, box.clientHeight / 285));
   let s = Math.round((mode().size + S.zoom * 2) * scale);
   do t.style.fontSize = s + 'px'; while ((t.offsetHeight > box.clientHeight - 6 || t.scrollWidth > t.clientWidth) && --s > 11);
+  // Narrow the block to its longest line, so left-aligned text still sits in the middle
+  let a = 1e9, z = -1e9; const r = document.createRange();
+  for (const p of t.children) { r.selectNodeContents(p.firstChild); for (const x of r.getClientRects()) { a = Math.min(a, turned ? x.top : x.left); z = Math.max(z, turned ? x.bottom : x.right); } }
+  if (z > a) t.style.width = Math.ceil(z - a) + 2 + 'px';
 }
 function count() {
   const p = P[I], want = p.n / S.wpm * 60, took = (performance.now() - shown) / 1000;
@@ -275,7 +280,8 @@ let turned = false;
 function turn() {
   turned = innerHeight > innerWidth && innerWidth < 600 && matchMedia('(pointer:coarse)').matches;
   $('stage').classList.toggle('turned', turned); $('stage').classList.toggle('flip', turned && S.flip);
-  $('stage').classList.toggle('left', S.side === 'left');
+  // Next sits on the side the book reads towards, back on the other
+  $('stage').classList.toggle('left', (S.side === 'left') !== !!B?.rtl);
 }
 addEventListener('resize', () => { turn(); if (B && !$('reader').hidden) fit(); });
 document.fonts?.ready.then(() => { if (B && !$('reader').hidden) fit(); });
@@ -292,7 +298,7 @@ $('page').onpointerup = e => {
   if (Math.hypot(dx, dy) > 24) return;
   const r = $('page').getBoundingClientRect();
   const f = !turned ? (e.clientX - r.left) / r.width : S.flip ? (r.bottom - e.clientY) / r.height : (e.clientY - r.top) / r.height;
-  (B.rtl ? 1 - f : f) < .28 ? prev() : next();
+  ($('stage').classList.contains('left') ? 1 - f : f) < .28 ? prev() : next();
 };
 for (const [n, act] of [[$('next'), next], [$('prev'), prev]]) {
   n.onpointerdown = e => { if (e.button) return; n.classList.add('down'); n.dataset.ptr = 1; act(); };
@@ -335,7 +341,7 @@ function settings() {
     row('Length', 'mode', MODES.map(m => [m.id, m.name]), () => load(C, P[I].w)),
     row('Text size', 'zoom', [[-2, 'Small'], [0, 'Medium'], [2, 'Large'], [4, 'Huge']], fit),
     row('Look', 'look', [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']], look),
-    row('Page buttons', 'side', [['left', 'Left'], ['right', 'Right']], () => { turn(); fit(); }),
+    row('Next and back', 'side', [['right', 'Normal'], ['left', 'Swapped']], () => { turn(); fit(); }),
     row('Hold the phone', 'flip', [[false, 'Turned left'], [true, 'Turned right']], turn),
     row('Click sound', 'sound', [[false, 'Off'], [true, 'On']], click),
     row('Daily goal', 'goal', [[5, '5 min'], [10, '10 min'], [20, '20 min'], [30, '30 min']]));
@@ -366,6 +372,12 @@ look();
 if (!S.cur) S.cur = SAMPLES[0].id;
 open(S.cur);
 const host = location.hostname;
-if ('serviceWorker' in navigator && !/claude/.test(host)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !/claude/.test(host)) {
+  // A new version is fetched in the background. It shows at once just after opening, otherwise when the app is next put away.
+  const sw = navigator.serviceWorker, had = !!sw.controller; let fresh = false;
+  const swap = () => { if (fresh && !$('paste').open && !$('busy').textContent) { fresh = false; location.reload(); } };
+  sw.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => document.hidden ? swap() : reg.update().catch(() => {}))).catch(() => {});
+  sw.addEventListener('controllerchange', () => { if (!had) return; fresh = true; if (performance.now() < 8000) swap(); });
+}
 window.__tp = { paginate, MODES, state: S, book: () => B, page: () => P[I], Parse };
 }

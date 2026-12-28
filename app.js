@@ -365,7 +365,8 @@ function settings() {
     row('Next and back', 'side', [['right', 'Normal'], ['left', 'Swapped']], () => { turn(); fit(); }),
     row('Hold the phone', 'flip', [[false, 'Turned left'], [true, 'Turned right']], turn),
     row('Click sound', 'sound', [[false, 'Off'], [true, 'On']], click),
-    row('Daily goal', 'goal', [[5, '5 min'], [10, '10 min'], [20, '20 min'], [30, '30 min']]));
+    row('Daily goal', 'goal', [[5, '5 min'], [10, '10 min'], [20, '20 min'], [30, '30 min']]),
+    ...(hosted ? [el('div', { className: 'set' }, el('span', { textContent: 'App version ' + VERSION }), el('div', { className: 'seg' }, el('button', { textContent: 'Get the latest', onclick: refresh })))] : []));
   $('sheetBody').scrollTop = top;
 }
 $('opts').onclick = settings;
@@ -392,13 +393,34 @@ $('where').onclick = () => {
 look();
 if (!S.cur) S.cur = SAMPLES[0].id;
 open(S.cur);
-const host = location.hostname;
-if ('serviceWorker' in navigator && !/claude/.test(host)) {
-  // A new version is fetched in the background. It shows at once just after opening, otherwise when the app is next put away.
-  const sw = navigator.serviceWorker, had = !!sw.controller; let fresh = false;
-  const swap = () => { if (fresh && !$('paste').open && !$('busy').textContent) { fresh = false; location.reload(); } };
-  sw.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => document.hidden ? swap() : reg.update().catch(() => {}))).catch(() => {});
-  sw.addEventListener('controllerchange', () => { if (!had) return; fresh = true; if (performance.now() < 8000) swap(); });
+/* ---------- Updates ---------- */
+const VERSION = 5, hosted = 'serviceWorker' in navigator && !/claude/.test(location.hostname);
+const busy = () => $('paste').open || $('busy').textContent;
+let ready = false, reg = null;
+const swap = () => { if (ready && !busy()) { ready = false; location.reload(); } };
+// The version on the site, or 0 when offline
+const latest = () => fetch('sw.js?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => +(t.match(/VERSION = (\d+)/)?.[1] || 0)).catch(() => 0);
+// Drops the stored copy of the app and loads it again. Books and places are kept somewhere else and stay.
+async function refresh() {
+  if (!await latest()) return toast('You are offline. Connect and try again.');
+  for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+  for (const k of await caches.keys()) if (/^tinypages-/.test(k)) await caches.delete(k);
+  location.reload();
+}
+let lookedAt = 0;
+async function checkUpdate() {
+  if (Date.now() - lookedAt < 30000) return; lookedAt = Date.now();
+  if (await latest() <= VERSION) return;
+  reg?.update().catch(() => {});
+  // If the quiet update has not landed soon, offer it by hand
+  setTimeout(() => toast('A new version is ready.', 'Update', refresh), 8000);
+}
+if (hosted) {
+  const sw = navigator.serviceWorker, had = !!sw.controller;
+  sw.register('sw.js').then(r => { reg = r; checkUpdate(); }).catch(() => {});
+  sw.ready.then(r => r.active.postMessage('libraries')).catch(() => {});
+  sw.addEventListener('controllerchange', () => { if (!had) return; ready = true; if (performance.now() < 15000 || !$('library').hidden) swap(); });
+  document.addEventListener('visibilitychange', () => document.hidden ? swap() : checkUpdate());
 }
 window.__tp = { paginate, MODES, state: S, book: () => B, page: () => P[I], Parse };
 }

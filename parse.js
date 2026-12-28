@@ -3,6 +3,8 @@ const Parse = (() => {
   const clean = s => s.replace(/[\u00ad\u200b\ufeff]/g, '').replace(/\s+/g, ' ').trim();
   const count = t => t.split(' ').length;
   const asset = p => new URL(p, document.baseURI).href;
+  // Loads a library the first time a file needs it
+  const script = p => new Promise((res, rej) => { const s = document.createElement('script'); s.src = asset(p); s.onload = res; s.onerror = () => { s.remove(); rej(fail('This file type needs the internet the first time. Connect and try again.')); }; document.head.append(s); });
   const xml = s => new DOMParser().parseFromString(s, 'application/xml');
   const html = s => new DOMParser().parseFromString(s, 'text/html');
   const fail = msg => Object.assign(new Error(msg), { friendly: true });
@@ -79,6 +81,7 @@ const Parse = (() => {
   }
 
   async function epub(file) {
+    if (!window.JSZip) await script('vendor/jszip.min.js');
     let zip;
     try { zip = await JSZip.loadAsync(file); } catch { throw fail('This EPUB is damaged and could not be opened.'); }
     const read = p => { const f = zip.file(p); return f ? f.async('string') : null; };
@@ -303,6 +306,7 @@ const Parse = (() => {
     else if (/^(mobi|azw3?|prc)$/.test(ext)) b = await kindle(f);
     else if (ext === 'pdf') b = await pdf(f, progress);
     else if (ext === 'docx') {
+      if (!window.mammoth) await script('vendor/mammoth.browser.min.js');
       const r = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }, { convertImage: mammoth.images.imgElement(async () => ({ src: '' })) });
       b = fromHtml(r.value);
     }

@@ -123,38 +123,47 @@ function toast(msg, act, fn) {
 }
 
 /* ---------- Library ---------- */
-let urls = [];
+// Cloth and lettering colours for the bindings; each book keeps the one it is first given
+const CLOTH = [['#e0a92e', '#2b1c00'], ['#7d2433', '#fbe6df'], ['#8dbccb', '#0b2833'], ['#e79c93', '#3d0f14'], ['#2d5597', '#eaf1fd'], ['#e4e3cf', '#1c2a22'], ['#603b69', '#f6e9f8']];
+function clothOf(id) {
+  S.cloth ||= {}; if (!(id in S.cloth)) { S.cloth[id] = Object.keys(S.cloth).length % CLOTH.length; save(); }
+  return S.cloth[id];
+}
 async function library() {
   $('reader').hidden = true; $('library').hidden = false; look();
   const all = (await Books.all()).sort((a, b) => (S.pos[b.id]?.at || 0) - (S.pos[a.id]?.at || 0));
   const cur = all.find(b => b.id === S.cur) || all[0];
   $('resume').hidden = !cur;
   if (cur) {
-    const p = S.pos[cur.id] || { c: cur.start, w: 0 }, pages = paginate(cur.chapters[p.c], MODES[2]);
-    $('snip').textContent = (pages.findLast(x => x.w <= p.w) || pages[0]).parts.map(x => x.t).join(' ');
-    $('resumeLine').textContent = (S.pos[cur.id] ? 'Continue ' : 'Start ') + cur.title;
-    $('resume').onclick = () => open(cur.id);
-  } else $('resumeLine').textContent = 'Add a book to start.';
-  const n = streak(), m = Math.floor(today().s / 60);
-  const line = el('p'); line.append(el('b', { textContent: m + ' of ' + S.goal + ' minutes' }), ' today' + (n ? ', ' + n + (n > 1 ? ' days' : ' day') + ' in a row' : ''));
-  const days = el('div', { className: 'days' });
-  for (let i = 6; i >= 0; i--) {
-    const d = back(i), bar = el('i'); bar.style.setProperty('--h', Math.min(100, (S.days[dayKey(d)]?.s || 0) / S.goal / .6) + '%');
-    days.append(el('span', { className: i ? '' : 'now' }, bar, d.toLocaleDateString('en', { weekday: 'short' })));
+    const p = S.pos[cur.id] || { c: cur.start, w: 0 }, ch = cur.chapters[p.c], pages = paginate(ch, MODES[2]);
+    const i = Math.max(0, pages.findLastIndex(x => x.w <= p.w)), at = pages[i].parts[0].h && pages[i + 1] || pages[i];
+    $('snip').textContent = at.parts.map(x => x.t).join(' '); $('resume').dir = cur.rtl ? 'rtl' : 'ltr';
+    $('resumeTrack').firstChild.style.width = (S.pos[cur.id] ? (at.w + at.n) / ch.n * 100 : 0) + '%';
+    $('resumeChap').textContent = ch.title; $('resumeGo').textContent = p.end ? 'Read again' : S.pos[cur.id] ? 'Continue' : 'Start';
+    $('resume').classList.toggle('rtl', cur.rtl); $('resume').onclick = () => open(cur.id);
   }
-  $('week').replaceChildren(line, days);
-  urls.forEach(URL.revokeObjectURL); urls = [];
+  const n = streak(), m = Math.floor(today().s / 60);
+  $('mins').textContent = m + ' of ' + S.goal + ' minutes today' + (n > 1 ? ', ' + n + ' days in a row' : '');
+  $('days').ariaLabel = 'Minutes read in the last seven days';
+  $('days').replaceChildren(...[6, 5, 4, 3, 2, 1, 0].map(i => {
+    const d = back(i), bar = el('i'); bar.style.setProperty('--h', Math.min(100, (S.days[dayKey(d)]?.s || 0) / S.goal / .6) + '%');
+    return el('span', { className: i ? '' : 'now' }, bar, d.toLocaleDateString('en', { weekday: 'narrow' }));
+  }));
+  $('edit').hidden = !all.length; if (!all.length) editing(false);
+  $('books').hidden = !all.length;
   $('books').replaceChildren(...all.map(b => {
-    const p = progress(b);
-    let cover = el('span', { className: 'cover', textContent: [...b.title][0] || '?' });
-    if (b.cover) { const u = URL.createObjectURL(b.cover); urls.push(u); const img = el('img', { className: 'cover', src: u, alt: '' }); const letter = cover; img.onerror = () => img.replaceWith(letter); cover = img; }
-    const info = el('span', {}, el('strong', { textContent: b.title, dir: 'auto' }), el('small', { textContent: p >= 1 ? 'Finished' : (p ? Math.max(1, Math.round(p * 100)) + '% read, ' : '') + mins(b.words * (1 - p)) + (p ? ' left' : '') }));
-    const o = el('button', { className: 'open', onclick: () => open(b.id) }, cover, info);
+    const p = progress(b), k = clothOf(b.id), li = el('li', { dir: b.rtl ? 'rtl' : 'ltr' });
+    const thick = Math.round(Math.min(98, 56 + Math.sqrt(b.words) / 8));
+    for (const [n, v] of [['--cloth', CLOTH[k][0]], ['--foil', CLOTH[k][1]], ['--thick', thick + 'px'], ['--lines', 2], ['--w', 100 - k * 5 % 8 + '%'], ['--x', k * 3 % 4 + '%'], ['--at', p]]) li.style.setProperty(n, v);
+    const o = el('button', { className: 'spine', onclick: () => open(b.id) }, el('span', {}, el('strong', { textContent: b.title, dir: 'auto' })), el('small', { textContent: p >= 1 ? 'Finished' : mins(b.words * (1 - p)) + (p ? ' left' : ''), dir: 'ltr' }));
     const d = el('button', { className: 'del', ariaLabel: 'Remove ' + b.title, onclick: () => remove(b) });
-    d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    return el('li', {}, o, d);
+    d.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    li.append(o, d); if (p > 0 && p < 1) li.append(el('i', { className: 'ribbon' }));
+    return li;
   }));
 }
+function editing(on) { $('books').classList.toggle('editing', on); $('edit').textContent = on ? 'Done' : 'Remove'; $('edit').setAttribute('aria-pressed', on); }
+$('edit').onclick = () => editing(!$('books').classList.contains('editing'));
 async function remove(b) {
   const isSample = b.id.startsWith('sample-');
   if (isSample) S.hidden.push(b.id); else await Books.del(b.id);
@@ -202,6 +211,7 @@ async function open(id) {
   let p = S.pos[id]; if (!p || p.end) p = S.pos[id] = { c: p?.end ? 0 : b.start, w: 0 };
   $('library').hidden = true; $('reader').hidden = false; $('toast').hidden = true; closeSheet(); $('done').hidden = true;
   $('stage').classList.toggle('rtl', b.rtl); turn();
+  const k = CLOTH[clothOf(id)]; $('stage').style.setProperty('--cloth', k[0]); $('stage').style.setProperty('--foil', k[1]);
   load(p.c, p.w);
 }
 function load(c, w, dir) {
@@ -252,7 +262,12 @@ function next() {
   $('doneTitle').textContent = last ? 'You finished the book' : 'Chapter done';
   $('doneLine').textContent = ch.n.toLocaleString('en') + ' words read. ' + Math.floor(today().s / 60) + ' of ' + S.goal + ' minutes today.';
   $('doneNext').textContent = last ? '' : 'Next: ' + B.chapters[C + 1].title + ', ' + mins(B.chapters[C + 1].n);
-  $('go').hidden = last; $('stop').textContent = last ? 'Back to library' : 'Stop here'; $('done').hidden = false;
+  $('go').hidden = last; $('stop').textContent = last ? 'Back to your books' : 'Stop here';
+  // One mark per chapter, grouped when a book has very many
+  const total = B.chapters.length, marks = Math.min(total, 40), here = Math.floor(C / total * marks);
+  $('doneBar').hidden = total < 2;
+  $('doneBar').replaceChildren(...Array.from({ length: marks }, (_, i) => el('i', { className: i < here ? 'read' : i === here ? 'at' : '' })));
+  $('done').hidden = false;
 }
 function prev() {
   if (!$('done').hidden) { $('done').hidden = true; load(C, P[I].w); return; }
@@ -279,6 +294,11 @@ function click() {
 let turned = false;
 function turn() {
   turned = innerHeight > innerWidth && innerWidth < 600 && matchMedia('(pointer:coarse)').matches;
+  // Opened from the Home Screen, iOS can report a page shorter than the screen by the height of the status bar,
+  // which left a gap after the next arrow. The app covers the whole screen there, so use the screen's own height.
+  const installed = navigator.standalone || matchMedia('(display-mode:standalone)').matches, gap = screen.height - innerHeight;
+  const full = turned && installed && gap > 0 && gap < 120 ? screen.height + 'px' : '';
+  $('reader').style.height = full; $('reader').style.bottom = full && 'auto'; $('stage').style.width = full;
   $('stage').classList.toggle('turned', turned); $('stage').classList.toggle('flip', turned && S.flip);
   // Next sits on the side the book reads towards, back on the other
   $('stage').classList.toggle('left', (S.side === 'left') !== !!B?.rtl);
@@ -317,11 +337,12 @@ document.addEventListener('visibilitychange', () => { shown = performance.now();
 
 /* ---------- Length picker, settings, contents ---------- */
 function setMode(id) { S.mode = id; save(); load(C, P[I].w); }
+const mini = m => { const n = el('span', { className: 'mini' }); n.append(...Array.from({ length: [1, 2, 3, 4][MODES.indexOf(m)] }, () => el('i'))); return n; };
 function closeSizes() { $('sizes').hidden = true; $('size').setAttribute('aria-expanded', 'false'); }
 $('size').onclick = () => {
   if (!$('sizes').hidden) return closeSizes();
   $('sizes').replaceChildren(...MODES.map(m => {
-    const b = el('button', { onclick: () => { closeSizes(); setMode(m.id); $('size').focus({ preventScroll: true }); } }, el('span', { textContent: m.name }), el('small', { textContent: m.hint + ' words' }));
+    const b = el('button', { onclick: () => { closeSizes(); setMode(m.id); $('size').focus({ preventScroll: true }); } }, mini(m), el('span', { textContent: m.name }), el('small', { textContent: m.hint + ' words' }));
     b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(m.id === S.mode)); return b;
   }));
   $('sizes').hidden = false; $('size').setAttribute('aria-expanded', 'true');
@@ -351,7 +372,7 @@ $('opts').onclick = settings;
 const markHere = () => (S.marks[B.id] || []).find(m => m.c === C && m.w >= P[I].w && m.w < P[I].w + P[I].n);
 $('mark').onclick = () => {
   const list = S.marks[B.id] ||= [], m = markHere();
-  if (m) list.splice(list.indexOf(m), 1); else list.push({ c: C, w: P[I].w, t: P[I].parts.map(x => x.t).join(' ').slice(0, 90) });
+  if (m) list.splice(list.indexOf(m), 1); else list.push({ c: C, w: P[I].w, t: P[I].parts.map(x => x.t).join(' ').slice(0, 91).replace(/^(.{70,90})\s.*$/, '$1…') });
   save(); $('mark').setAttribute('aria-pressed', !m);
 };
 function jump(c, w) {

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tiny pages</title>
+<meta name="claude:search" content="A sideways pocket reader for books on a phone, modelled on a tiny one-button e-reader. Shows a few words, a sentence or a short page at a time; a slim side button or a tap turns the page. Opens EPUB, Kindle, PDF, Word, text, Markdown and HTML files, in left-to-right and right-to-left languages. Keeps the reader's place, bookmarks, daily minutes and streak. Also: ebook reader, bite-size reading app, anti-doomscrolling reader.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tiny pages">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ff6b1a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="library">
+  <header class="hero">
+    <div class="wrap">
+      <h1>Tiny pages</h1>
+      <button id="resume" class="device" aria-label="Continue reading">
+        <span class="screen"><span class="snip" id="snip" dir="auto"></span></span>
+        <span class="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+      </button>
+      <p id="resumeLine"></p>
+    </div>
+  </header>
+  <section class="wrap" id="week" aria-label="This week"></section>
+  <section class="wrap">
+    <div class="row"><h2>Books</h2><span id="busy" role="status"></span></div>
+    <ul id="books"></ul>
+    <div class="adds">
+      <label class="add main" for="fileIn">Add a book</label>
+      <input id="fileIn" type="file" multiple>
+      <button class="add" id="pasteOpen">Paste text</button>
+    </div>
+    <p class="note">Opens EPUB, MOBI, AZW3, PDF, Word (DOCX), TXT, Markdown, HTML and FB2. Books stay on this device.</p>
+  </section>
+  <dialog id="paste">
+    <h2>Paste text</h2>
+    <input id="pasteTitle" placeholder="Title" aria-label="Title" autocomplete="off">
+    <textarea id="pasteText" placeholder="An article, a chapter, anything" aria-label="Text"></textarea>
+    <div class="row"><button class="add" id="pasteNo">Cancel</button><button class="add main" id="pasteYes">Read it</button></div>
+  </dialog>
+</main>
+
+<main id="reader" hidden>
+  <div id="stage">
+    <div class="paper">
+      <div class="bar">
+        <button id="home" aria-label="Library"><svg viewBox="0 0 24 24"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.6l3.4-.8 2.6 13.4-3.4.8z"/></svg></button>
+        <button id="where" aria-label="Contents and bookmarks"><span id="chap" dir="auto"></span></button>
+        <button id="size" aria-haspopup="menu" aria-expanded="false" aria-controls="sizes"><span id="sizeName"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+        <button id="mark" aria-label="Bookmark this page" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button>
+        <button id="opts" aria-label="Reading settings">Aa</button>
+      </div>
+      <div id="page" aria-live="polite"><div id="text"></div></div>
+      <div class="foot">
+        <div id="status"><span id="left"></span><span id="pct"></span></div>
+      </div>
+    </div>
+    <div id="side">
+      <span id="fill" aria-hidden="true"></span>
+      <button id="next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><b id="count" aria-hidden="true">0</b></button>
+      <button id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    </div>
+    <div id="sizes" role="menu" aria-label="How much text at a time" hidden></div>
+    <div id="done" hidden>
+      <div><h2 id="doneTitle"></h2><p id="doneLine"></p><p id="doneNext" dir="auto"></p>
+      <div class="row"><button class="add" id="stop">Stop here</button><button class="add main" id="go">Keep going</button></div></div>
+    </div>
+    <div class="sheet" id="sheet" hidden><div class="bar"><strong id="sheetTitle"></strong><button id="sheetClose">Done</button></div><div id="sheetBody"></div></div>
+  </div>
+</main>
+<div id="toast" role="status" hidden><span></span><button></button></div>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/mammoth.browser.min.js"></script>
+<script src="sample.js"></script>
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

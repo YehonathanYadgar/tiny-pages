@@ -306,6 +306,10 @@ function turn() {
   turned = innerHeight > innerWidth && innerWidth < 600 && matchMedia('(pointer:coarse)').matches;
   const gap = screen.height - innerHeight;
   $('stage').style.setProperty('--short', (turned && installed && gap > 0 && gap < 120 ? gap : 0) + 'px');
+  // Which end of the page the camera island is at. Upright it is the top of the phone; on its side, ask which way.
+  const angle = window.orientation ?? screen.orientation?.angle ?? 0;
+  const right = turned ? S.flip : angle === -90 || angle === 270, sideways = innerWidth > innerHeight && Math.abs(angle) % 180 === 90;
+  $('stage').classList.toggle('isl-r', (turned || sideways) && right); $('stage').classList.toggle('isl-l', (turned || sideways) && !right);
   $('stage').classList.toggle('turned', turned); $('stage').classList.toggle('flip', turned && S.flip);
   // Next sits on the side the book reads towards, back on the other
   $('stage').classList.toggle('left', (S.side === 'left') !== !!B?.rtl);
@@ -404,7 +408,7 @@ look();
 if (!S.cur) S.cur = SAMPLES[0].id;
 open(S.cur);
 /* ---------- Updates ---------- */
-const VERSION = 6, hosted = 'serviceWorker' in navigator && !/claude/.test(location.hostname);
+const VERSION = 7, hosted = 'serviceWorker' in navigator && !/claude/.test(location.hostname);
 const busy = () => $('paste').open || $('busy').textContent;
 let ready = false, reg = null;
 const swap = () => { if (ready && !busy()) { ready = false; location.reload(); } };

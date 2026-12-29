@@ -1,5 +1,5 @@
 /* Keeps the app on the phone so it opens offline. To ship an update, raise the number here and in app.js. */
-const VERSION = 6;
+const VERSION = 7;
 const CACHE = 'tinypages-' + VERSION;
 // What the app needs to open. Kept small, so an update arrives in a second or two and is all or nothing.
 const CORE = ['./', 'style.css', 'app.js', 'parse.js', 'sample.js', 'manifest.webmanifest', 'icon-180.png',

@@ -94,10 +94,12 @@ dialog .two{display:flex;gap:10px}dialog .btn{border-color:var(--line)}
 #stage.turned.flip{transform:translate(-50%,-50%) rotate(-90deg);
   --t:env(safe-area-inset-left);--r:env(safe-area-inset-top);--b:env(safe-area-inset-right);--l:env(safe-area-inset-bottom)}
 #stage.left{flex-direction:row-reverse}
-/* Until iOS gives the full height, the missing strip is at the foot of the phone. Counting it as part of
-   that edge's margin puts everything where it will be once the page fills the screen. */
-#stage.turned{--er:max(0px,var(--e) - var(--short,0px))}
-#stage.turned.flip{--er:var(--e);--el:max(0px,var(--e) - var(--short,0px))}
+/* The camera island (or notch) takes up one end of the screen, so that end of the page starts at the island.
+   The other end gets the same small gap the arrow has from the island, and everything centres between the two.
+   --short: until iOS gives the full height, the missing strip is at the foot of the phone. */
+#stage{--far:min(var(--e),11px)}
+#stage.isl-l{--er:max(0px,var(--far) - var(--short,0px))}
+#stage.isl-r{--el:max(0px,var(--far) - var(--short,0px))}
 .paper{flex:1;display:flex;flex-direction:column;padding-block:var(--v)}
 .bar{display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;flex:none;color:var(--soft)}
 .bar>div{display:flex}.bar>div:last-child{justify-content:flex-end}

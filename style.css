@@ -14,7 +14,13 @@
 :root[data-theme=light],:root[data-look=light]{color-scheme:light}:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--room)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--room);overscroll-behavior:none}
+/* iOS lays out a Home Screen app one status bar short until the document is as tall as the screen (WebKit 301108) */
+@media(display-mode:standalone){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}}
+html[data-installed]{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}
+/* Whatever is behind the page, including under the clock, is the page's own colour */
+html[data-ground=page],html[data-ground=page] #reader{background:var(--page)}
+html[data-ground=cloth],html[data-ground=cloth] #reader{background:var(--cloth)}
 body{color:var(--ink);font:17px/1.4 var(--book)}
 button,input,textarea,.btn{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
@@ -80,14 +86,18 @@ dialog .two{display:flex;gap:10px}dialog .btn{border-color:var(--line)}
 
 /* Reader: always a landscape stage. On an upright phone it is drawn turned a quarter,
    so holding the phone sideways works even with rotation lock on. */
-#reader{position:fixed;inset:0;background:var(--room);overflow:hidden;display:grid;place-items:center}
-#stage{--t:env(safe-area-inset-top);--r:env(safe-area-inset-right);--b:env(safe-area-inset-bottom);--l:env(safe-area-inset-left);--e:max(6px,var(--l),var(--r));--v:max(6px,var(--t),var(--b));
+#reader{position:fixed;inset:0;background:var(--room);overflow:hidden;display:grid;place-items:center;container-type:size}
+#stage{--t:env(safe-area-inset-top);--r:env(safe-area-inset-right);--b:env(safe-area-inset-bottom);--l:env(safe-area-inset-left);--e:max(6px,var(--l),var(--r));--el:var(--e);--er:var(--e);--v:max(6px,var(--t),var(--b));
   position:relative;width:100%;height:100%;max-width:1000px;max-height:480px;display:flex;background:var(--page);overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#stage.turned{position:absolute;top:50%;left:50%;width:100vh;width:100dvh;height:100vw;max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);
+#stage.turned{position:absolute;top:50%;left:50%;width:100cqh;height:100cqw;max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg);
   --t:env(safe-area-inset-right);--r:env(safe-area-inset-bottom);--b:env(safe-area-inset-left);--l:env(safe-area-inset-top)}
 #stage.turned.flip{transform:translate(-50%,-50%) rotate(-90deg);
   --t:env(safe-area-inset-left);--r:env(safe-area-inset-top);--b:env(safe-area-inset-right);--l:env(safe-area-inset-bottom)}
 #stage.left{flex-direction:row-reverse}
+/* Until iOS gives the full height, the missing strip is at the foot of the phone. Counting it as part of
+   that edge's margin puts everything where it will be once the page fills the screen. */
+#stage.turned{--er:max(0px,var(--e) - var(--short,0px))}
+#stage.turned.flip{--er:var(--e);--el:max(0px,var(--e) - var(--short,0px))}
 .paper{flex:1;display:flex;flex-direction:column;padding-block:var(--v)}
 .bar{display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;flex:none;color:var(--soft)}
 .bar>div{display:flex}.bar>div:last-child{justify-content:flex-end}
@@ -111,18 +121,19 @@ dialog .two{display:flex;gap:10px}dialog .btn{border-color:var(--line)}
 .track span{width:var(--p,0%);background:var(--ribbon);transition:width .2s}
 .foot{flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;font-size:16px;color:var(--soft)}
 /* Both edges are the same width, so the text sits in the true middle of the screen */
-#next,#prev{flex:none;width:calc(48px + var(--e));display:grid;place-items:center;align-content:center;gap:6px;touch-action:none;position:relative;padding-inline:0 var(--e)}
-#prev,.left #next{padding-inline:var(--e) 0}.left #prev{padding-inline:0 var(--e)}
+#next,#prev{flex:none;display:grid;place-items:center;align-content:center;gap:6px;touch-action:none;position:relative}
+#next,.left #prev{width:calc(48px + var(--er));padding:0 var(--er) 0 0}
+#prev,.left #next{width:calc(48px + var(--el));padding:0 0 0 var(--el)}
 #next svg,#prev svg{width:34px;height:34px;transition:transform .08s}
 #prev{color:var(--soft)}
-#next b{position:absolute;left:0;right:var(--e);text-align:center;top:calc(50% + 22px);font-weight:400;font-size:16px;color:var(--soft);font-variant-numeric:tabular-nums}
-.left #next b{left:var(--e);right:0}
+#next b{position:absolute;left:0;right:var(--er);text-align:center;top:calc(50% + 22px);font-weight:400;font-size:16px;color:var(--soft);font-variant-numeric:tabular-nums}
+.left #next b{left:var(--el);right:0}
 .down svg{transform:translateX(5px)}#prev.down svg{transform:translateX(-5px)}
 .rtl #next svg,.rtl #prev svg{transform:scaleX(-1)}
 .rtl #next.down svg{transform:translateX(-5px) scaleX(-1)}.rtl #prev.down svg{transform:translateX(5px) scaleX(-1)}
 #next.pop b{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{40%{transform:scale(1.9);color:var(--ink)}}
-#sizes{position:absolute;z-index:3;top:calc(var(--v) + 46px);right:calc(48px + var(--e));width:306px;background:var(--page);border:1.5px solid var(--ink);border-radius:8px;padding:5px}
+#sizes{position:absolute;z-index:3;top:calc(var(--v) + 46px);right:calc(48px + var(--er));width:306px;background:var(--page);border:1.5px solid var(--ink);border-radius:8px;padding:5px}
 #sizes button{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;width:100%;height:50px;padding:0 12px 0 10px;border-radius:4px;text-align:start}
 #sizes span{white-space:nowrap}
 #sizes small{color:var(--soft);font-size:15px}
@@ -131,7 +142,7 @@ dialog .two{display:flex;gap:10px}dialog .btn{border-color:var(--line)}
 .mini{width:34px;height:22px;border:1.5px solid currentColor;border-radius:2px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
 .mini i{width:22px;height:1.5px;background:currentColor}.mini i:last-child{width:15px}
 /* The end of a chapter wears the book's own cloth */
-#done{position:absolute;inset:0;z-index:4;background:var(--cloth);color:var(--foil);display:grid;place-content:center;justify-items:center;text-align:center;padding:12px calc(24px + var(--e));animation:close .28s cubic-bezier(.2,.8,.2,1)}
+#done{position:absolute;inset:0;z-index:4;background:var(--cloth);color:var(--foil);display:grid;place-content:center;justify-items:center;text-align:center;padding:12px calc(24px + var(--er)) 12px calc(24px + var(--el));animation:close .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes close{from{transform:translateX(100%)}}
 .rtl #done{animation-name:close-r}@keyframes close-r{from{transform:translateX(-100%)}}
 #done h2{font-size:46px;line-height:1.05}
@@ -142,7 +153,7 @@ dialog .two{display:flex;gap:10px}dialog .btn{border-color:var(--line)}
 .rtl #doneBar{flex-direction:row-reverse}
 #done .two{display:flex;gap:10px;margin-top:22px}
 #done .main{background:var(--foil);color:var(--cloth);border-color:var(--foil)}
-.sheet{position:absolute;inset:0;z-index:4;background:var(--page);display:flex;flex-direction:column;padding:var(--v) calc(24px + var(--e)) 0}
+.sheet{position:absolute;inset:0;z-index:4;background:var(--page);display:flex;flex-direction:column;padding:var(--v) calc(24px + var(--er)) 0 calc(24px + var(--el))}
 .sheet .top{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:52px;border-bottom:1.5px solid var(--ink)}
 .sheet .top strong{font:23px/1.1 var(--title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet .top button{min-height:44px;padding:0 4px;font-weight:700;flex:none}

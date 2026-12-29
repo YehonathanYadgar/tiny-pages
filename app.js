@@ -211,7 +211,7 @@ async function open(id) {
   let p = S.pos[id]; if (!p || p.end) p = S.pos[id] = { c: p?.end ? 0 : b.start, w: 0 };
   $('library').hidden = true; $('reader').hidden = false; $('toast').hidden = true; closeSheet(); $('done').hidden = true;
   $('stage').classList.toggle('rtl', b.rtl); turn();
-  const k = CLOTH[clothOf(id)]; $('stage').style.setProperty('--cloth', k[0]); $('stage').style.setProperty('--foil', k[1]);
+  const k = CLOTH[clothOf(id)], root = document.documentElement.style; root.setProperty('--cloth', k[0]); root.setProperty('--foil', k[1]);
   load(p.c, p.w);
 }
 function load(c, w, dir) {
@@ -292,18 +292,28 @@ function click() {
 
 /* Orientation: turned means the stage is drawn a quarter turn round on an upright phone */
 let turned = false;
+const installed = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
+if (installed) document.documentElement.dataset.installed = '';
+// Colours the area behind the page and tells the phone which colour that is
+function ground() {
+  const root = document.documentElement;
+  root.dataset.ground = $('reader').hidden || !turned ? 'room' : $('done').hidden ? 'page' : 'cloth';
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(root).backgroundColor;
+}
+new MutationObserver(ground).observe($('done'), { attributes: true, attributeFilter: ['hidden'] });
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', ground);
 function turn() {
   turned = innerHeight > innerWidth && innerWidth < 600 && matchMedia('(pointer:coarse)').matches;
-  // Opened from the Home Screen, iOS can report a page shorter than the screen by the height of the status bar,
-  // which left a gap after the next arrow. The app covers the whole screen there, so use the screen's own height.
-  const installed = navigator.standalone || matchMedia('(display-mode:standalone)').matches, gap = screen.height - innerHeight;
-  const full = turned && installed && gap > 0 && gap < 120 ? screen.height + 'px' : '';
-  $('reader').style.height = full; $('reader').style.bottom = full && 'auto'; $('stage').style.width = full;
+  const gap = screen.height - innerHeight;
+  $('stage').style.setProperty('--short', (turned && installed && gap > 0 && gap < 120 ? gap : 0) + 'px');
   $('stage').classList.toggle('turned', turned); $('stage').classList.toggle('flip', turned && S.flip);
   // Next sits on the side the book reads towards, back on the other
   $('stage').classList.toggle('left', (S.side === 'left') !== !!B?.rtl);
+  ground();
 }
-addEventListener('resize', () => { turn(); if (B && !$('reader').hidden) fit(); });
+const relay = () => { turn(); if (B && !$('reader').hidden) fit(); };
+addEventListener('resize', relay); addEventListener('pageshow', relay);
+new ResizeObserver(relay).observe($('reader'));
 document.fonts?.ready.then(() => { if (B && !$('reader').hidden) fit(); });
 
 // Screen movement, in the stage's own directions
@@ -350,7 +360,7 @@ $('size').onclick = () => {
 // A tap anywhere else only closes the menu
 $('stage').addEventListener('pointerdown', e => { if (!$('sizes').hidden && !e.target.closest('#sizes,#size')) { e.stopPropagation(); e.preventDefault(); closeSizes(); swallow = true; setTimeout(() => swallow = false, 400); } }, true);
 $('stage').addEventListener('click', e => { if (swallow) { e.stopPropagation(); swallow = false; } }, true);
-function look() { if (S.look === 'auto') delete document.documentElement.dataset.look; else document.documentElement.dataset.look = S.look; }
+function look() { if (S.look === 'auto') delete document.documentElement.dataset.look; else document.documentElement.dataset.look = S.look; ground(); }
 function openSheet(title, ...kids) { $('sheetTitle').textContent = title; $('sheetBody').replaceChildren(...kids); $('sheet').hidden = false; $('sheetBody').scrollTop = 0; }
 function closeSheet() { closeSizes(); $('sheet').hidden = true; shown = performance.now(); }
 $('sheetClose').onclick = closeSheet;
@@ -394,7 +404,7 @@ look();
 if (!S.cur) S.cur = SAMPLES[0].id;
 open(S.cur);
 /* ---------- Updates ---------- */
-const VERSION = 5, hosted = 'serviceWorker' in navigator && !/claude/.test(location.hostname);
+const VERSION = 6, hosted = 'serviceWorker' in navigator && !/claude/.test(location.hostname);
 const busy = () => $('paste').open || $('busy').textContent;
 let ready = false, reg = null;
 const swap = () => { if (ready && !busy()) { ready = false; location.reload(); } };

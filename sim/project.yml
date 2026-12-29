@@ -1,0 +1,8 @@
+name: Sim
+options: { bundleIdPrefix: test.tinypages, deploymentTarget: { iOS: "17.0" } }
+settings: { CODE_SIGNING_ALLOWED: "NO", GENERATE_INFOPLIST_FILE: "YES", SWIFT_VERSION: "5.0" }
+targets:
+  Host: { type: application, platform: iOS, sources: [Host.swift] }
+  Checks: { type: bundle.ui-testing, platform: iOS, sources: [Checks.swift], dependencies: [{ target: Host }], settings: { TEST_TARGET_NAME: Host } }
+schemes:
+  Checks: { build: { targets: { Host: all, Checks: [test] } }, test: { targets: [Checks] } }

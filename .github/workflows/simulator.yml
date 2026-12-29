@@ -1,0 +1,26 @@
+name: iPhone simulator check
+on:
+  push: { branches: [simulator-check] }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { device: ["iPhone 15 Plus", "iPhone 15"] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run
+        env: { DEVICE: "${{ matrix.device }}" }
+        run: |
+          xcodebuild -version; xcrun simctl list runtimes
+          brew install xcodegen >/dev/null 2>&1; cd sim; xcodegen -q
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];r.sort(key=lambda x:[int(n) for n in x['version'].split('.')]);print(r[-1]['identifier'])")
+          U=$(xcrun simctl create check "$DEVICE" "$RT"); xcrun simctl bootstatus "$U" -b >/dev/null
+          export TEST_RUNNER_DEVICE="${DEVICE// /-}"
+          xcodebuild test -project Sim.xcodeproj -scheme Checks -destination "id=$U" -resultBundlePath /tmp/r.xcresult 2>&1 | grep -E "SCREEN|error:|Test Case|passed|failed" | tail -40 || true
+          ls -la /tmp/shots/* || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ strategy.job-index }}", path: /tmp/shots }
